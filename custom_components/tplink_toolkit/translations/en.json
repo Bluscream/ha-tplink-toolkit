@@ -1,0 +1,200 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "menu_options": {
+          "device": "Set up a device over Bluetooth",
+          "services": "Enable the toolkit services"
+        }
+      },
+      "device": {
+        "description": "Pick a TP-Link device that is waiting for Wi-Fi setup.",
+        "data": {
+          "address": "Device"
+        }
+      },
+      "bluetooth_confirm": {
+        "description": "{name} is waiting for Wi-Fi setup. Set it up over Bluetooth?"
+      },
+      "retry_scan": {
+        "description": "Could not ask {name} for the networks it can see. Move a Bluetooth adapter or proxy closer and try again."
+      },
+      "wifi": {
+        "description": "Choose the Wi-Fi network {name} should join. TP-Link devices only use 2.4 GHz networks.",
+        "data": {
+          "ssid": "Network",
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "Leave empty for an open network."
+        }
+      }
+    },
+    "progress": {
+      "scan": "Connecting to {name} over Bluetooth and looking for networks.",
+      "join": "Waiting for {name} to connect to {ssid}. This takes up to a minute.",
+      "handover": "Adding {name} to the TP-Link integration. This takes up to a minute."
+    },
+    "error": {
+      "join_failed": "The device did not connect. Check the network name and password.",
+      "join_unverified": "The Bluetooth connection dropped while the device was joining. It may already be on Wi-Fi; check your router or the TP-Link integration, or try again.",
+      "cannot_connect": "Lost the Bluetooth connection to the device. Try again.",
+      "not_reachable": "No Bluetooth adapter or proxy can reach the device right now.",
+      "password_required": "This network needs a password.",
+      "unknown": "Unexpected error, see the logs."
+    },
+    "abort": {
+      "added": "{name} is connected to {ssid} at {host} and was added to the TP-Link integration.",
+      "continue_in_tplink": "{name} is connected to {ssid} at {host}. Finish adding it in the TP-Link integration.",
+      "already_in_tplink": "{name} is connected to {ssid} at {host} and is already set up in the TP-Link integration.",
+      "on_wifi": "{name} is connected to {ssid} at {host}. Add it in the TP-Link integration using that address.",
+      "already_bound": "This device is already set up with a TP-Link account. Use the TP-Link integration instead.",
+      "already_on_wifi": "This device is already connected to Wi-Fi. Use the TP-Link integration instead.",
+      "not_supported": "This device uses a Bluetooth setup method that is not supported yet.",
+      "no_devices_found": "No TP-Link devices waiting for setup were found nearby.",
+      "already_configured": "This is already set up, or the device is ignored. Remove it from the ignored devices to set it up.",
+      "already_in_progress": "This device is already being set up."
+    }
+  },
+  "entity": {
+    "button": {
+      "reboot_bluetooth": { "name": "Restart (Bluetooth)" },
+      "factory_reset": { "name": "Factory reset" }
+    },
+    "select": {
+      "power_on_state": {
+        "name": "Power-on state",
+        "state": {
+          "last_states": "Last state",
+          "custom": "Current state"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_device": { "message": "The device was not found." },
+    "not_tplink": { "message": "The device does not belong to the TP-Link integration." },
+    "not_loaded": { "message": "The TP-Link entry of the device is not loaded." },
+    "not_smart": { "message": "This service only supports Tapo and newer Kasa devices." },
+    "one_target": { "message": "Choose either a device or the Bluetooth address of a device waiting for setup." },
+    "child_not_supported": { "message": "This action works on the main device only, not on a socket or sensor of it." },
+    "device_error": { "message": "The device returned an error: {error}" },
+    "method_refused": { "message": "{method} is not allowed here. Reset, Wi-Fi, credential and firmware changes have their own actions." },
+    "write_not_allowed": { "message": "{method} changes the device; set allow_write to send it." },
+    "custom_needs_brightness": { "message": "A custom power-on state needs at least a brightness." },
+    "last_state_no_values": { "message": "Brightness and colors only apply to a custom power-on state." },
+    "color_or_temperature": { "message": "Give either a color (hue and saturation) or a color temperature, not both." },
+    "confirm_reset": { "message": "Type RESET in the confirm field to reset the device." },
+    "reboot_unreachable": { "message": "The device did not answer over Wi-Fi ({error}) and no Bluetooth adapter or proxy has seen it." },
+    "no_bluetooth": { "message": "No Bluetooth adapter or proxy has seen this device." },
+    "reboot_failed": { "message": "Restarting failed over Wi-Fi ({wifi}) and over Bluetooth ({bluetooth})." },
+    "confirm_wifi": { "message": "Turn on confirm to move the device to another network." }
+  },
+  "selector": {
+    "rule_kind": {
+      "options": {
+        "schedule": "Schedules",
+        "countdown": "Countdowns",
+        "antitheft": "Away mode"
+      }
+    },
+    "power_on_mode": {
+      "options": {
+        "last_states": "Last state",
+        "custom": "Custom state"
+      }
+    }
+  },
+  "services": {
+    "get_info": {
+      "name": "Get device info",
+      "description": "Reads device, firmware, usage and cloud information in one response.",
+      "fields": {
+        "device_id": { "name": "Device", "description": "A device set up in the TP-Link integration." },
+        "ble_address": { "name": "Bluetooth address", "description": "Bluetooth address of a device waiting for setup, used instead of a device." },
+        "methods": { "name": "Methods", "description": "Methods to query instead of the default set." },
+        "redact": { "name": "Redact", "description": "Hide MAC, IDs, network and location in the response." }
+      }
+    },
+    "raw_query": {
+      "name": "Raw query",
+      "description": "Sends one method to the device and returns its reply.",
+      "fields": {
+        "device_id": { "name": "Device", "description": "A device set up in the TP-Link integration." },
+        "ble_address": { "name": "Bluetooth address", "description": "Bluetooth address of a device waiting for setup, used instead of a device." },
+        "method": { "name": "Method", "description": "The method to send, e.g. get_device_running_info." },
+        "params": { "name": "Parameters", "description": "Parameters of the method." },
+        "allow_write": { "name": "Allow changes", "description": "Allow methods that change the device. Reset, credentials, Wi-Fi and firmware need their own services." }
+      }
+    },
+    "reboot": {
+      "name": "Reboot",
+      "description": "Restarts the device after a delay, over Wi-Fi or, when that fails, over Bluetooth.",
+      "fields": {
+        "device_id": { "name": "Device", "description": "A device set up in the TP-Link integration. Bluetooth is used automatically when Wi-Fi does not reach it." },
+        "ble_address": { "name": "Bluetooth address", "description": "Restart a device by its Bluetooth address instead, e.g. one waiting for setup." },
+        "delay": { "name": "Delay", "description": "Seconds to wait before restarting." }
+      }
+    },
+    "scan_wifi": {
+      "name": "Scan Wi-Fi",
+      "description": "Lists the Wi-Fi networks the device can see.",
+      "fields": {
+        "device_id": { "name": "Device", "description": "A device set up in the TP-Link integration." },
+        "ble_address": { "name": "Bluetooth address", "description": "Bluetooth address of a device waiting for setup, used instead of a device." }
+      }
+    },
+    "get_rules": {
+      "name": "Get rules",
+      "description": "Lists the schedules, countdowns or away-mode rules stored on the device.",
+      "fields": {
+        "device_id": { "name": "Device", "description": "A device set up in the TP-Link integration." },
+        "kind": { "name": "Kind", "description": "Which rules to list." }
+      }
+    },
+    "set_rules_enabled": {
+      "name": "Enable or disable rules",
+      "description": "Turns all schedules or all away-mode rules of the device on or off.",
+      "fields": {
+        "device_id": { "name": "Device", "description": "A device set up in the TP-Link integration." },
+        "kind": { "name": "Kind", "description": "Which rules to switch." },
+        "enabled": { "name": "Enabled", "description": "Turn the rules on or off." }
+      }
+    },
+    "set_power_on_state": {
+      "name": "Set power-on state",
+      "description": "Sets what the light does when its power returns.",
+      "fields": {
+        "device_id": { "name": "Device", "description": "A device set up in the TP-Link integration." },
+        "ble_address": { "name": "Bluetooth address", "description": "Bluetooth address of a device waiting for setup, used instead of a device." },
+        "mode": { "name": "Mode", "description": "Restore the last state, or always start with a custom state." },
+        "brightness": { "name": "Brightness", "description": "Brightness of the custom state." },
+        "color_temp_kelvin": { "name": "Color temperature", "description": "Color temperature of the custom state." },
+        "hue": { "name": "Hue", "description": "Hue of the custom state, for color lights." },
+        "saturation": { "name": "Saturation", "description": "Saturation of the custom state, for color lights." }
+      }
+    },
+    "factory_reset": {
+      "name": "Factory reset",
+      "description": "Erases all settings of the device, including its Wi-Fi. It can be set up again over Bluetooth.",
+      "fields": {
+        "device_id": { "name": "Device", "description": "A device set up in the TP-Link integration." },
+        "ble_address": { "name": "Bluetooth address", "description": "Bluetooth address of a device waiting for setup, used instead of a device." },
+        "confirm": { "name": "Confirm", "description": "Type RESET to confirm." }
+      }
+    },
+    "change_wifi": {
+      "name": "Change Wi-Fi",
+      "description": "Moves the device to another Wi-Fi network. If it cannot join, it returns to the previous one.",
+      "fields": {
+        "device_id": { "name": "Device", "description": "A device set up in the TP-Link integration." },
+        "ble_address": { "name": "Bluetooth address", "description": "Bluetooth address of a device waiting for setup, used instead of a device." },
+        "ssid": { "name": "Network", "description": "Name of the network." },
+        "password": { "name": "Password", "description": "Leave empty for an open network." },
+        "key_type": { "name": "Security", "description": "Security type of the network." },
+        "confirm": { "name": "Confirm", "description": "Turn on to confirm the change." }
+      }
+    }
+  }
+}

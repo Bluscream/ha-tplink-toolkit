@@ -1,0 +1,69 @@
+[project]
+name = "ha-tplink-toolkit"
+version = "0.4.0"
+description = "Home Assistant custom integration: Bluetooth Wi-Fi setup for TP-Link Tapo devices"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.14"
+
+[dependency-groups]
+dev = [
+  "pytest-homeassistant-custom-component",
+  "ruff",
+  "mypy",
+]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+extend-exclude = ["custom_components/tplink_toolkit/kasa_ble"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+  "COM812",  # conflicts with the formatter
+  "D203",    # mutually exclusive with D211
+  "D213",    # mutually exclusive with D212
+  "E501",    # the formatter owns line length
+  "CPY001",  # licensing is stated once in LICENSE, not per file
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+  "S101",    # pytest asserts
+  "PLR2004", # literal values are the point of a test
+  "SLF001",  # tests inspect flow internals
+  "ANN401",  # helpers return arbitrary service responses that tests index into
+]
+"scripts/**" = [
+  "INP001",  # standalone scripts, not a package
+]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+warn_unreachable = true
+warn_return_any = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_unused_configs = true
+show_error_codes = true
+allow_redefinition = false
+explicit_package_bases = true
+exclude = ["custom_components/tplink_toolkit/kasa_ble/"]
+
+# The Home Assistant test harness ships without type information.
+[[tool.mypy.overrides]]
+module = ["pytest_homeassistant_custom_component.*"]
+ignore_missing_imports = true
+
+# The vendored kasa.ble is checked in python-kasa; follow it silently so its
+# types still reach the integration.
+[[tool.mypy.overrides]]
+module = ["custom_components.tplink_toolkit.kasa_ble.*"]
+follow_imports = "silent"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

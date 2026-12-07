@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1fb5a6"/>
+      <stop offset="1" stop-color="#0b6f8a"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="104" fill="url(#tile)"/>
+  <!-- Wi-Fi arcs above the bulb -->
+  <g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-width="22">
+    <path d="M150 140 A150 150 0 0 1 362 140" opacity="0.55"/>
+    <path d="M188 172 A100 100 0 0 1 324 172" opacity="0.8"/>
+  </g>
+  <!-- Bulb -->
+  <path d="M256 196 C318 196 360 240 360 296 C360 332 342 356 322 376 C310 388 304 400 304 414 L208 414 C208 400 202 388 190 376 C170 356 152 332 152 296 C152 240 194 196 256 196 Z" fill="#ffffff"/>
+  <rect x="212" y="424" width="88" height="18" rx="9" fill="#ffffff"/>
+  <rect x="224" y="450" width="64" height="16" rx="8" fill="#ffffff"/>
+  <!-- Bluetooth rune inside the glass -->
+  <path d="M222 266 L290 326 L256 356 L256 236 L290 266 L222 326" fill="none" stroke="#0b6f8a" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,162 @@
+get_info:
+  fields:
+    device_id: &device
+      selector:
+        device:
+          integration: tplink
+    ble_address: &ble_address
+      example: "02:00:00:00:10:45"
+      selector:
+        text:
+    methods:
+      example: ["get_device_info", "get_device_usage"]
+      selector:
+        object:
+    redact:
+      default: true
+      selector:
+        boolean:
+
+raw_query:
+  fields:
+    device_id: *device
+    ble_address: *ble_address
+    method:
+      required: true
+      example: "get_device_running_info"
+      selector:
+        text:
+    params:
+      example: '{"start_index": 0}'
+      selector:
+        object:
+    allow_write:
+      default: false
+      selector:
+        boolean:
+
+reboot:
+  fields:
+    device_id: *device
+    ble_address: *ble_address
+    delay:
+      default: 1
+      selector:
+        number:
+          min: 0
+          max: 300
+          unit_of_measurement: s
+
+scan_wifi:
+  fields:
+    device_id: *device
+    ble_address: *ble_address
+
+get_rules:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: tplink
+    kind:
+      required: true
+      selector:
+        select:
+          translation_key: rule_kind
+          options:
+            - schedule
+            - countdown
+            - antitheft
+
+set_rules_enabled:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: tplink
+    kind:
+      required: true
+      selector:
+        select:
+          translation_key: rule_kind
+          options:
+            - schedule
+            - antitheft
+    enabled:
+      required: true
+      selector:
+        boolean:
+
+set_power_on_state:
+  fields:
+    device_id: *device
+    ble_address: *ble_address
+    mode:
+      required: true
+      selector:
+        select:
+          translation_key: power_on_mode
+          options:
+            - last_states
+            - custom
+    brightness:
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+    color_temp_kelvin:
+      selector:
+        color_temp:
+          unit: kelvin
+          min: 2500
+          max: 6500
+    hue:
+      selector:
+        number:
+          min: 0
+          max: 360
+    saturation:
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+
+factory_reset:
+  fields:
+    device_id: *device
+    ble_address: *ble_address
+    confirm:
+      required: true
+      example: "RESET"
+      selector:
+        text:
+
+change_wifi:
+  fields:
+    device_id: *device
+    ble_address: *ble_address
+    ssid:
+      required: true
+      selector:
+        text:
+    password:
+      selector:
+        text:
+          type: password
+    key_type:
+      default: wpa2_psk
+      selector:
+        select:
+          options:
+            - wpa2_psk
+            - wpa_psk
+            - wpa3_sae
+            - none
+    confirm:
+      required: true
+      selector:
+        boolean:
