@@ -92,7 +92,14 @@ async def test_bluetooth_happy_path(
     assert result["data_schema"] is not None
     assert result["data_schema"].schema["ssid"].config["options"] == ["HomeWiFi", "Guest"]
 
-    result = await _configure(hass, result["flow_id"], {"ssid": "HomeWiFi", "password": "secret"})
+    with patch(
+        "custom_components.tplink_toolkit.config_flow.async_rediscover_address"
+    ) as rediscover:
+        result = await _configure(
+            hass, result["flow_id"], {"ssid": "HomeWiFi", "password": "secret"}
+        )
+    # Other integrations, e.g. TP-Link Bluetooth, are offered the device again.
+    rediscover.assert_called_once_with(hass, "02:00:00:00:10:45")
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "added"
     assert result["description_placeholders"] == {

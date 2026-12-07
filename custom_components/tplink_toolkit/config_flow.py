@@ -12,6 +12,7 @@ from homeassistant.components.bluetooth import (
     async_clear_address_from_match_history,
     async_discovered_service_info,
     async_last_service_info,
+    async_rediscover_address,
 )
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, FlowType
 from homeassistant.const import CONF_PASSWORD
@@ -302,6 +303,9 @@ class TplinkToolkitConfigFlow(ConfigFlow, domain=DOMAIN):
             # Lets the device be restarted over Bluetooth later.
             remember_ble_address(self.hass, self._wifi_mac, self._address)
         self._handover = result
+        # Offer it again to other integrations now that it is on Wi-Fi, e.g.
+        # TP-Link Bluetooth. Matching ignores changed advertisement contents.
+        async_rediscover_address(self.hass, self._address)
 
     async def async_step_handover_done(
         self,
