@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Final
 
 import homeassistant.helpers.config_validation as cv
 from homeassistant.const import Platform
+from homeassistant.helpers import device_registry as dr
 
 from .const import DOMAIN
 from .services import async_register_services
@@ -34,6 +35,12 @@ PLATFORMS: Final = [Platform.BUTTON, Platform.SELECT]
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Add the toolkit's entities to TP-Link devices; services live in async_setup."""
+    # Version 0.4.0 attached entities through device info, which created a
+    # copy of every TP-Link device owned by this entry; they are now linked
+    # to TP-Link's own devices, so the copies go.
+    registry = dr.async_get(hass)
+    for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+        registry.async_remove_device(device.id)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 

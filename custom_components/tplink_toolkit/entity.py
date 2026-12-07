@@ -99,6 +99,15 @@ def async_setup_device_entities(
     def _on_device_created(event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
         if event.data["action"] == "create":
             _add([registry.async_get(event.data["device_id"])])
+        elif event.data["action"] == "remove":
+            # Its entities go with it; create them again if it comes back.
+            removed = event.data.get("device")
+            if isinstance(removed, dict):
+                done.difference_update(
+                    value
+                    for domain, value in removed.get("identifiers", ())
+                    if domain == TPLINK_DOMAIN
+                )
 
     @callback
     def _on_entity_created(event: Event[er.EventEntityRegistryUpdatedData]) -> None:
@@ -131,12 +140,9 @@ class ToolkitEntity(Entity):
         self._kasa_id = kasa_id
         self._attr_unique_id = f"{kasa_id}_{key}"
         self._attr_translation_key = key
-        # Without a name the toolkit's copy of the device would be named after
-        # the toolkit entry, and so would every entity ID.
-        self._attr_device_info = dr.DeviceInfo(
-            identifiers={(TPLINK_DOMAIN, kasa_id)},
-            name=device.name_by_user or device.name,
-        )
+        # Link to TP-Link's own device, as helper integrations do. Device info
+        # would create a separate device owned by the toolkit entry instead.
+        self.device_entry = device
 
     def _target(self) -> TplinkTarget:
         """Return the device, raising a translated error when it is not usable."""

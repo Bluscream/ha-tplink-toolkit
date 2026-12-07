@@ -259,3 +259,14 @@ async def test_device_re_added_keeps_working(hass: HomeAssistant) -> None:
     await hass.services.async_call("button", "press", {ATTR_ENTITY_ID: entity_id}, blocking=True)
     first.device.protocol.query.assert_not_awaited()
     second.device.protocol.query.assert_awaited_once()
+
+
+async def test_entities_sit_on_the_tplink_device(hass: HomeAssistant) -> None:
+    """Regression: device info created a second device owned by the toolkit entry."""
+    bulb = Device(hass, "bulb", light=True)
+    await _setup(hass)
+    entity = er.async_get(hass).async_get(_entity_id(hass, "button", "bulb_reboot_bluetooth"))
+    assert entity is not None
+    assert entity.device_id == bulb.registry_id
+    toolkit_entry = hass.config_entries.async_entries(DOMAIN)[0]
+    assert dr.async_entries_for_config_entry(dr.async_get(hass), toolkit_entry.entry_id) == []
