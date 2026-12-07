@@ -40,7 +40,8 @@ class RebootButton(ToolkitEntity, ButtonEntity):
     """
 
     _attr_device_class = ButtonDeviceClass.RESTART
-    _attr_entity_category = EntityCategory.CONFIG
+    # Next to TP-Link's own Restart button.
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, device: dr.DeviceEntry) -> None:
         """Create the button for *device*."""
@@ -54,7 +55,7 @@ class RebootButton(ToolkitEntity, ButtonEntity):
 class FactoryResetButton(ToolkitEntity, ButtonEntity):
     """Erase the device's settings over Wi-Fi; disabled until the user enables it."""
 
-    _attr_entity_category = EntityCategory.CONFIG
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_entity_registry_enabled_default = False
 
     def __init__(self, device: dr.DeviceEntry) -> None:
