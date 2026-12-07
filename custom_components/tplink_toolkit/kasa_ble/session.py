@@ -1,4 +1,4 @@
-# Vendored from python-kasa 89b84c1 (kasa/ble/session.py); do not edit.
+# Vendored from python-kasa 60cd21d (kasa/ble/session.py); do not edit.
 """Encrypted request session on top of a BLE onboarding link."""
 
 from __future__ import annotations

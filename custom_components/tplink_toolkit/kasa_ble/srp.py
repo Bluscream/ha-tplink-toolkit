@@ -1,4 +1,4 @@
-# Vendored from python-kasa 89b84c1 (kasa/ble/srp.py); do not edit.
+# Vendored from python-kasa 60cd21d (kasa/ble/srp.py); do not edit.
 """SRP-6a client used by the Tapo BLE onboarding handshake.
 
 The device uses the RFC 5054 3072-bit group with SHA-512. The proofs follow

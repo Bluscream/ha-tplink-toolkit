@@ -15,6 +15,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from kasa.exceptions import DeviceError, _ConnectionError
+from kasa.iot import IotBulb
 from kasa.smart import SmartDevice
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -158,10 +159,10 @@ async def test_reboot_button_without_bluetooth(hass: HomeAssistant) -> None:
 
 
 async def test_factory_reset_button(hass: HomeAssistant) -> None:
-    """Once enabled, the button sends device_reset once; a device error is reported.
+    """Once enabled, the button checks the device answers, then sends device_reset once.
 
-    A device that erases itself may not answer, so a lost connection counts as
-    success.
+    A device that erases itself may not answer, so a lost connection on the
+    reset counts as success; an unreachable device does not.
     """
     bulb = Device(hass, "bulb", light=True)
     await _setup(hass)
@@ -169,18 +170,32 @@ async def test_factory_reset_button(hass: HomeAssistant) -> None:
     er.async_get(hass).async_update_entity(entity_id, disabled_by=None)
     await hass.config_entries.async_reload(hass.config_entries.async_entries(DOMAIN)[0].entry_id)
     await hass.async_block_till_done()
+    query = bulb.device.protocol.query
 
-    await hass.services.async_call("button", "press", {ATTR_ENTITY_ID: entity_id}, blocking=True)
-    bulb.device.protocol.query.assert_awaited_once_with({"device_reset": None}, retry_count=0)
-
-    bulb.device.protocol.query.side_effect = _ConnectionError("gone")
-    await hass.services.async_call("button", "press", {ATTR_ENTITY_ID: entity_id}, blocking=True)
-
-    bulb.device.protocol.query.side_effect = DeviceError("refused")
-    with pytest.raises(HomeAssistantError, match="refused"):
+    async def _press() -> None:
         await hass.services.async_call(
             "button", "press", {ATTR_ENTITY_ID: entity_id}, blocking=True
         )
+
+    await _press()
+    assert [c.args[0] for c in query.await_args_list] == [
+        {"get_device_info": None},
+        {"device_reset": None},
+    ]
+    assert query.await_args_list[1].kwargs == {"retry_count": 0}
+
+    # No answer to the reset itself: it worked.
+    query.side_effect = [{}, _ConnectionError("gone")]
+    await _press()
+
+    # Not reachable at all: an error, not success.
+    query.side_effect = _ConnectionError("host unreachable")
+    with pytest.raises(HomeAssistantError, match="host unreachable"):
+        await _press()
+
+    query.side_effect = [{}, DeviceError("refused")]
+    with pytest.raises(HomeAssistantError, match="refused"):
+        await _press()
 
 
 async def test_power_on_select(hass: HomeAssistant) -> None:
@@ -243,22 +258,24 @@ async def test_light_added_after_startup_gets_the_select(hass: HomeAssistant) ->
     assert len([e for e in registry.entities.values() if e.platform == DOMAIN]) == 3
 
 
-async def test_device_re_added_keeps_working(hass: HomeAssistant) -> None:
-    """Regression: a device removed and added back left dead entities behind."""
+async def test_device_removed_and_re_added(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Regression: removing a device left unlinked entities that collided on re-add."""
     first = Device(hass, "bulb", light=True)
     await _setup(hass)
-    entity_id = _entity_id(hass, "button", "bulb_factory_reset")
-    er.async_get(hass).async_update_entity(entity_id, disabled_by=None)
-    await hass.config_entries.async_reload(hass.config_entries.async_entries(DOMAIN)[0].entry_id)
-    await hass.async_block_till_done()
+    registry = er.async_get(hass)
 
     dr.async_get(hass).async_remove_device(first.registry_id)
+    await hass.async_block_till_done()
+    assert [e for e in registry.entities.values() if e.platform == DOMAIN] == []
+
     second = Device(hass, "bulb", light=True)
     await hass.async_block_till_done()
-
-    await hass.services.async_call("button", "press", {ATTR_ENTITY_ID: entity_id}, blocking=True)
-    first.device.protocol.query.assert_not_awaited()
-    second.device.protocol.query.assert_awaited_once()
+    entities = [e for e in registry.entities.values() if e.platform == DOMAIN]
+    assert len(entities) == 3
+    assert {e.device_id for e in entities} == {second.registry_id}
+    assert "does not generate unique IDs" not in caplog.text
 
 
 async def test_entities_sit_on_the_tplink_device(hass: HomeAssistant) -> None:
@@ -270,3 +287,41 @@ async def test_entities_sit_on_the_tplink_device(hass: HomeAssistant) -> None:
     assert entity.device_id == bulb.registry_id
     toolkit_entry = hass.config_entries.async_entries(DOMAIN)[0]
     assert dr.async_entries_for_config_entry(dr.async_get(hass), toolkit_entry.entry_id) == []
+
+
+async def test_restart_button_without_loaded_tplink_entry(hass: HomeAssistant) -> None:
+    """Regression: the button needed TP-Link loaded, which fails when Wi-Fi hangs."""
+    bulb = Device(hass, "bulb", light=True)
+    dr.async_get(hass).async_update_device(
+        bulb.registry_id, new_connections={(dr.CONNECTION_BLUETOOTH, "02:00:00:00:20:D5")}
+    )
+    await _setup(hass)
+    bulb.entry.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    session = MagicMock()
+    session.reboot = AsyncMock()
+
+    @asynccontextmanager
+    async def _setup_session(
+        _hass: HomeAssistant, address: str, *, auth_hash: bytes | None = None
+    ) -> AsyncIterator[MagicMock]:
+        del address, auth_hash
+        yield session
+
+    with patch("custom_components.tplink_toolkit.reboot.setup_session", _setup_session):
+        await hass.services.async_call(
+            "button",
+            "press",
+            {ATTR_ENTITY_ID: _entity_id(hass, "button", "bulb_reboot_bluetooth")},
+            blocking=True,
+        )
+    session.reboot.assert_awaited_once_with(1)
+
+
+async def test_unsupported_devices_get_no_entities(hass: HomeAssistant) -> None:
+    """Regression: older Kasa devices and cameras got buttons that could never work."""
+    old = Device(hass, "old", light=False)
+    old.entry.runtime_data = SimpleNamespace(
+        parent_coordinator=SimpleNamespace(device=MagicMock(spec=IotBulb))
+    )
+    await _setup(hass)
+    assert [e for e in er.async_get(hass).entities.values() if e.platform == DOMAIN] == []

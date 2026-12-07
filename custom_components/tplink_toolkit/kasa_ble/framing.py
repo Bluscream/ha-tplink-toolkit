@@ -1,4 +1,4 @@
-# Vendored from python-kasa 89b84c1 (kasa/ble/framing.py); do not edit.
+# Vendored from python-kasa 60cd21d (kasa/ble/framing.py); do not edit.
 """BCCP frame encoding used by the Tapo BLE onboarding service.
 
 Every message on the GATT link is an 18-byte header followed by a JSON payload.

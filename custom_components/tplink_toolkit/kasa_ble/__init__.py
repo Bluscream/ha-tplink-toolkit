@@ -1,4 +1,4 @@
-# Vendored from python-kasa 89b84c1 (kasa/ble/__init__.py); do not edit.
+# Vendored from python-kasa 60cd21d (kasa/ble/__init__.py); do not edit.
 """Wi-Fi onboarding of unconfigured devices over Bluetooth LE.
 
 Newer Tapo devices no longer open a setup access point; their first-time setup

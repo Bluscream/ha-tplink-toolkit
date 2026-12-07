@@ -20,7 +20,8 @@ from homeassistant.const import ATTR_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.service import async_register_admin_service
-from kasa.exceptions import KasaException
+from kasa.exceptions import KasaException, _ConnectionError
+from kasa.exceptions import TimeoutError as KasaTimeoutError
 
 from .const import DOMAIN
 from .policy import MethodAccess, method_access
@@ -358,7 +359,14 @@ async def _factory_reset(hass: HomeAssistant, call: ServiceCall) -> None:
         await async_factory_reset(target.device)
         return
     async with _session(hass, call, allow_child=False) as session:
-        await _query(session, "device_reset")
+        # Logging in proved the device reachable; it may erase itself without
+        # answering the reset.
+        try:
+            await session.query("device_reset")
+        except (_ConnectionError, KasaTimeoutError) as ex:
+            _LOGGER.debug("No answer to device_reset, assuming it worked: %s", ex)
+        except KasaException as ex:
+            raise _device_error(ex) from ex
 
 
 async def _change_wifi(hass: HomeAssistant, call: ServiceCall) -> None:
@@ -411,8 +419,10 @@ SCHEMAS: Final[dict[str, probatio.Schema]] = {
     SERVICE_REBOOT: probatio.Schema(
         {
             **_TARGET,
+            # With 0 the device restarts without answering, which would look
+            # like a failure and trigger the Bluetooth fallback.
             probatio.Optional(ATTR_DELAY, default=1): probatio.All(
-                probatio.Coerce(float), probatio.Coerce(int), probatio.Range(0, 300)
+                probatio.Coerce(float), probatio.Coerce(int), probatio.Range(1, 300)
             ),
         }
     ),
@@ -478,7 +488,14 @@ def _event_target(call: ServiceCall) -> JsonObjectType:
 
 #: Actions that change or interrupt a device; only administrators may call them.
 ADMIN_SERVICES: Final = frozenset(
-    {SERVICE_RAW_QUERY, SERVICE_REBOOT, SERVICE_FACTORY_RESET, SERVICE_CHANGE_WIFI}
+    {
+        SERVICE_RAW_QUERY,
+        SERVICE_REBOOT,
+        SERVICE_FACTORY_RESET,
+        SERVICE_CHANGE_WIFI,
+        SERVICE_SET_POWER_ON_STATE,
+        SERVICE_SET_RULES_ENABLED,
+    }
 )
 
 

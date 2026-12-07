@@ -67,6 +67,14 @@ def auth_hash_for(entry: ConfigEntry) -> bytes | None:
     return secret if len(secret) == _AUTH_HASH_LEN else None
 
 
+def stored_ble_address(device: dr.DeviceEntry) -> str | None:
+    """Return the Bluetooth address remembered on the registry device."""
+    for kind, value in device.connections:
+        if kind == dr.CONNECTION_BLUETOOTH:
+            return value.upper()
+    return None
+
+
 def login_secret(hass: HomeAssistant, entry: ConfigEntry, address: str) -> bytes | None:
     """Return the secret to log in to the device at *address* with.
 
@@ -92,9 +100,8 @@ def find_ble_address(
     # Child entries have no connections and no Bluetooth side of their own.
     if not isinstance(entry, dr.DeviceEntry):
         return None
-    for kind, value in entry.connections:
-        if kind == dr.CONNECTION_BLUETOOTH:
-            return value.upper()
+    if (address := stored_ble_address(entry)) is not None:
+        return address
 
     wifi_mac = device.mac
     expected_address = _offset_mac(wifi_mac, _BLE_MAC_OFFSET)
@@ -116,22 +123,22 @@ def remember_ble_address(hass: HomeAssistant, wifi_mac: str, ble_address: str) -
         _add_bluetooth_connection(dr.async_get(hass), entry, ble_address.upper())
 
 
-def is_online_in_tplink(hass: HomeAssistant, ble_address: str) -> bool:
-    """Return whether TP-Link knows this Bluetooth address and reaches the device.
-
-    Such a device advertises "needs setup" for a few seconds while it boots;
-    a device that was really reset is no longer reachable over Wi-Fi.
-    """
+def tplink_entry_for_ble(hass: HomeAssistant, ble_address: str) -> ConfigEntry | None:
+    """Return the TP-Link entry whose device has this Bluetooth address stored."""
     registry = dr.async_get(hass)
     connection = (dr.CONNECTION_BLUETOOTH, ble_address.upper())
     for entry in hass.config_entries.async_entries(TPLINK_DOMAIN):
-        if registry.async_get_device_by_connection(connection, entry.entry_id) is None:
-            continue
-        if entry.state is not ConfigEntryState.LOADED:
-            return False
-        coordinator = getattr(entry.runtime_data, "parent_coordinator", None)
-        return bool(getattr(coordinator, "last_update_success", False))
-    return False
+        if registry.async_get_device_by_connection(connection, entry.entry_id) is not None:
+            return entry
+    return None
+
+
+def is_online_in_tplink(entry: ConfigEntry) -> bool:
+    """Return whether the TP-Link entry currently reaches its device."""
+    if entry.state is not ConfigEntryState.LOADED:
+        return False
+    coordinator = getattr(entry.runtime_data, "parent_coordinator", None)
+    return bool(getattr(coordinator, "last_update_success", False))
 
 
 def tplink_device_by_mac(hass: HomeAssistant, wifi_mac: str) -> dr.DeviceEntry | None:

@@ -377,7 +377,8 @@ async def test_factory_reset_needs_confirmation(hass: HomeAssistant, tplink: Fak
     await _call(
         hass, "factory_reset", {"device_id": tplink.device_id, "confirm": "RESET"}, response=False
     )
-    assert tplink.calls == [("device_reset", None)]
+    # The device must answer first, so an unreachable one is not "reset".
+    assert tplink.calls == [("get_device_info", None), ("device_reset", None)]
 
 
 @pytest.mark.usefixtures("toolkit")

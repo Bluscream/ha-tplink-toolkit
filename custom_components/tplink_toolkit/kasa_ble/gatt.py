@@ -1,4 +1,4 @@
-# Vendored from python-kasa 89b84c1 (kasa/ble/gatt.py); do not edit.
+# Vendored from python-kasa 60cd21d (kasa/ble/gatt.py); do not edit.
 """GATT link to the onboarding service, using bleak."""
 
 from __future__ import annotations
@@ -132,7 +132,8 @@ class BleakLink:
                         response=True,
                     )
             completed = True
-        except self._bleak_error as ex:
+        except (self._bleak_error, OSError) as ex:
+            # Some backends, e.g. WinRT, report a dropped device as OSError.
             raise _ConnectionError(f"Writing to the device failed: {ex}") from ex
         finally:
             if not completed:

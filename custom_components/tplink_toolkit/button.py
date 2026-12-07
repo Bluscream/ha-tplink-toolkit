@@ -7,8 +7,10 @@ from typing import TYPE_CHECKING
 from homeassistant.components.button import ButtonEntity
 from homeassistant.components.button.const import ButtonDeviceClass
 from homeassistant.const import EntityCategory
+from homeassistant.exceptions import HomeAssistantError
 
-from .entity import ToolkitEntity, async_setup_device_entities
+from .const import DOMAIN
+from .entity import ToolkitEntity, async_setup_device_entities, find_tplink_device
 from .reboot import async_factory_reset, async_reboot_bluetooth
 
 if TYPE_CHECKING:
@@ -48,8 +50,14 @@ class RebootButton(ToolkitEntity, ButtonEntity):
         super().__init__(device, "reboot_bluetooth")
 
     async def async_press(self) -> None:
-        """Restart the device."""
-        await async_reboot_bluetooth(self.hass, self._target(), REBOOT_DELAY)
+        """Restart the device, also while its TP-Link entry is not loaded."""
+        device = find_tplink_device(self.hass, self._kasa_id)
+        entry = None
+        if device is not None:
+            entry = self.hass.config_entries.async_get_entry(device.config_entry_id)
+        if device is None or entry is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unknown_device")
+        await async_reboot_bluetooth(self.hass, device, entry, REBOOT_DELAY)
 
 
 class FactoryResetButton(ToolkitEntity, ButtonEntity):

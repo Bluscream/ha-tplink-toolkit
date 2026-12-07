@@ -146,26 +146,30 @@ async def async_add_to_tplink(hass: HomeAssistant, host: str) -> HandoverResult:
             flow_manager.async_abort(flow["flow_id"])
         return HandoverResult(Handover.FAILED)
 
-    for attempt in range(_HANDOVER_ATTEMPTS):
-        try:
+    # Unless the flow is handed to the user or finished, abort it on every way
+    # out, including errors and cancellation, so no hidden TP-Link flow is left.
+    keep_flow = False
+    try:
+        for attempt in range(_HANDOVER_ATTEMPTS):
             result = await flow_manager.async_configure(flow["flow_id"], {CONF_HOST: host})
-        except Exception:
-            # Do not leave a hidden TP-Link flow behind; it may already be gone.
+            if (outcome := _classify(host, result)) is None:
+                # Still on the address form: the device was not reachable yet.
+                if attempt + 1 < _HANDOVER_ATTEMPTS:
+                    await asyncio.sleep(_HANDOVER_RETRY_DELAY)
+                continue
+            # A flow left for the user stays; a finished one is gone already.
+            keep_flow = outcome is Handover.NEEDS_INPUT or result["type"] in (
+                FlowResultType.CREATE_ENTRY,
+                FlowResultType.ABORT,
+            )
+            if outcome is Handover.NEEDS_INPUT:
+                return HandoverResult(outcome, result["flow_id"])
+            return HandoverResult(outcome)
+        return HandoverResult(Handover.FAILED)
+    finally:
+        if not keep_flow:
             with contextlib.suppress(UnknownFlow):
                 flow_manager.async_abort(flow["flow_id"])
-            raise
-        if (outcome := _classify(host, result)) is None:
-            # Still on the address form: the device was not reachable yet.
-            if attempt + 1 < _HANDOVER_ATTEMPTS:
-                await asyncio.sleep(_HANDOVER_RETRY_DELAY)
-            continue
-        if outcome is Handover.NEEDS_INPUT:
-            return HandoverResult(outcome, result["flow_id"])
-        if outcome is Handover.FAILED and result["type"] != FlowResultType.ABORT:
-            flow_manager.async_abort(result["flow_id"])
-        return HandoverResult(outcome)
-    flow_manager.async_abort(flow["flow_id"])
-    return HandoverResult(Handover.FAILED)
 
 
 async def _async_wait_reachable(host: str) -> bool:

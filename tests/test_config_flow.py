@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.config_entries import (
@@ -32,8 +32,6 @@ from custom_components.tplink_toolkit.provisioning import (
 from .conftest import FakeSession, inject_service_info, make_service_info
 
 if TYPE_CHECKING:
-    from unittest.mock import AsyncMock
-
     from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
     from homeassistant.core import HomeAssistant
 
@@ -308,16 +306,26 @@ async def test_bluetooth_ignored_devices(hass: HomeAssistant, data: bytes, reaso
     assert result["reason"] == reason
 
 
-@pytest.mark.parametrize(("online", "result_type"), [(True, "abort"), (False, "form")])
+@pytest.mark.parametrize(
+    ("online", "after_boot", "result_type"),
+    [
+        (True, UNCONFIGURED, "abort"),
+        (False, ON_WIFI, "abort"),
+        (False, UNCONFIGURED, "form"),
+    ],
+    ids=["online", "back-from-power-cut", "really-reset"],
+)
 async def test_booting_device_known_to_tplink(
     hass: HomeAssistant,
     online: bool,  # noqa: FBT001 - parametrized
+    after_boot: bytes,
     result_type: str,
 ) -> None:
-    """Regression: a set-up bulb restarting showed a discovery card.
+    """Regression: a set-up bulb restarting or powered back on showed a discovery card.
 
     While it boots, it advertises "needs setup". A bulb TP-Link knows and
-    reaches is skipped; one TP-Link lost, e.g. after a factory reset, is offered.
+    reaches is skipped. One TP-Link does not reach, e.g. after a power cut,
+    gets time to boot and is offered only if it still needs setup.
     """
     entry = MockConfigEntry(domain="tplink", state=ConfigEntryState.LOADED)
     entry.add_to_hass(hass)
@@ -328,7 +336,13 @@ async def test_booting_device_known_to_tplink(
         config_entry_id=entry.entry_id,
         connections={(dr.CONNECTION_BLUETOOTH, ADDRESS)},
     )
-    result = await _start_bluetooth(hass)
+
+    module = "custom_components.tplink_toolkit.config_flow"
+    with (
+        patch(f"{module}.asyncio.sleep", AsyncMock()),
+        patch(f"{module}.async_last_service_info", return_value=_service_info(after_boot)),
+    ):
+        result = await _start_bluetooth(hass)
     assert result["type"] == result_type
 
 

@@ -183,6 +183,15 @@ async def test_handover_waits_for_reachable_device(
     manager.async_init.assert_not_awaited()
 
 
+async def test_handover_aborts_flow_when_cancelled(hass: HomeAssistant) -> None:
+    """Regression: closing the setup dialog during the handover left a hidden flow."""
+    manager = _flow_manager()
+    manager.async_configure = AsyncMock(side_effect=asyncio.CancelledError)
+    with patch.object(hass.config_entries, "flow", manager), pytest.raises(asyncio.CancelledError):
+        await async_add_to_tplink(hass, "192.0.2.8")
+    manager.async_abort.assert_called_once_with("tp")
+
+
 async def test_handover_aborts_flow_on_exception(hass: HomeAssistant) -> None:
     """Regression: an error inside the TP-Link flow left it open and hidden."""
     manager = _flow_manager()

@@ -14,11 +14,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, TypeGuard
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import Entity
+from kasa.smart import SmartDevice
+from kasa.smartcam import SmartCamDevice
 
 from .const import DOMAIN, TPLINK_DOMAIN
 from .target import TplinkTarget, resolve_tplink_device
@@ -44,7 +47,14 @@ def _is_tplink_main_device(device: object, hass: HomeAssistant) -> TypeGuard[dr.
     if not isinstance(device, dr.DeviceEntry) or device.via_device_id is not None:
         return False
     owner = hass.config_entries.async_get_entry(device.config_entry_id)
-    return owner is not None and owner.domain == TPLINK_DOMAIN and _kasa_id(device) is not None
+    if owner is None or owner.domain != TPLINK_DOMAIN or _kasa_id(device) is None:
+        return False
+    if owner.state is ConfigEntryState.LOADED:
+        # Older Kasa devices and cameras do not support the toolkit's methods.
+        parent = getattr(getattr(owner.runtime_data, "parent_coordinator", None), "device", None)
+        return isinstance(parent, SmartDevice) and not isinstance(parent, SmartCamDevice)
+    # Not loaded yet, e.g. during startup: the device type is unknown.
+    return True
 
 
 def find_tplink_device(hass: HomeAssistant, kasa_id: str) -> dr.DeviceEntry | None:
@@ -77,6 +87,15 @@ def _new_entities(
     return entities
 
 
+@callback
+def _remove_entities(hass: HomeAssistant, entry: ConfigEntry, kasa_ids: set[str]) -> None:
+    """Remove the toolkit's entities of devices that left the TP-Link integration."""
+    registry = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entity.unique_id.split("_", 1)[0] in kasa_ids:
+            registry.async_remove(entity.entity_id)
+
+
 def async_setup_device_entities(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -100,14 +119,19 @@ def async_setup_device_entities(
         if event.data["action"] == "create":
             _add([registry.async_get(event.data["device_id"])])
         elif event.data["action"] == "remove":
-            # Its entities go with it; create them again if it comes back.
+            # HA only removes the entities of the device's own entry; ours
+            # would stay behind unlinked and collide when the device returns.
             removed = event.data.get("device")
             if isinstance(removed, dict):
-                done.difference_update(
+                kasa_ids = {
                     value
                     for domain, value in removed.get("identifiers", ())
                     if domain == TPLINK_DOMAIN
-                )
+                }
+                done.difference_update(kasa_ids)
+                # HA unlinks our entities in reaction to the same event; remove
+                # them only once that is handled.
+                hass.loop.call_soon(_remove_entities, hass, entry, kasa_ids)
 
     @callback
     def _on_entity_created(event: Event[er.EventEntityRegistryUpdatedData]) -> None:

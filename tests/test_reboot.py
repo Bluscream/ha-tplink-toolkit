@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import probatio
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import HomeAssistantError
@@ -177,6 +178,13 @@ async def test_reboot_by_ble_address(hass: HomeAssistant, ble: dict[str, Any]) -
     assert await _reboot(hass, {"ble_address": BLE_ADDRESS.lower()}) == {"route": "bluetooth"}
     assert ble["address"] == BLE_ADDRESS
     assert ble["auth_hash"] is None
+
+
+@pytest.mark.usefixtures("toolkit")
+async def test_reboot_needs_a_delay(hass: HomeAssistant) -> None:
+    """With delay 0 the device does not answer, which would look like a failure."""
+    with pytest.raises(probatio.Invalid):
+        await _reboot(hass, {"ble_address": BLE_ADDRESS, "delay": 0})
 
 
 async def test_offset_mac() -> None:

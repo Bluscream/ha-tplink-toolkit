@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://hacs.xyz/docs/faq/custom_repositories/"><img src="https://img.shields.io/badge/Marketplace-custom%20repository-41BDF5?logo=homeassistantcommunitystore&logoColor=white" alt="Marketplace custom repository"></a>
   <a href="https://github.com/Bluscream/ha-tplink-toolkit/releases"><img src="https://img.shields.io/github/v/release/Bluscream/ha-tplink-toolkit?include_prereleases&sort=semver" alt="Release"></a>
-  <img src="https://img.shields.io/badge/Home%20Assistant-2026.12%2B-18BCF2?logo=homeassistant&logoColor=white" alt="Home Assistant 2026.12 or newer">
+  <img src="https://img.shields.io/badge/Home%20Assistant-2026.10%2B-18BCF2?logo=homeassistant&logoColor=white" alt="Home Assistant 2026.10 or newer">
   <img src="https://img.shields.io/badge/python-3.14-3776AB?logo=python&logoColor=white" alt="Python 3.14">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Bluscream/ha-tplink-toolkit" alt="License GPL-3.0-or-later"></a>
   <br>

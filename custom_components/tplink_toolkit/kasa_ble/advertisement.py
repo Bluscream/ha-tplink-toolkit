@@ -1,4 +1,4 @@
-# Vendored from python-kasa 89b84c1 (kasa/ble/advertisement.py); do not edit.
+# Vendored from python-kasa 60cd21d (kasa/ble/advertisement.py); do not edit.
 """Parsing of the BLE advertisement sent by unconfigured Tapo devices."""
 
 from __future__ import annotations

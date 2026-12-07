@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import TYPE_CHECKING, Any
 
@@ -23,7 +24,12 @@ from homeassistant.helpers.selector import (
 )
 from kasa.exceptions import KasaException
 
-from .ble_link import is_online_in_tplink, remember_ble_address, tplink_device_by_mac
+from .ble_link import (
+    is_online_in_tplink,
+    remember_ble_address,
+    tplink_device_by_mac,
+    tplink_entry_for_ble,
+)
 from .const import CONF_ADDRESS, CONF_SSID, DOMAIN, SERVICES_UNIQUE_ID
 from .kasa_ble import SERVICE_UUID, BleAdvertisement, WifiJoinTimeoutError
 from .provisioning import (
@@ -35,7 +41,6 @@ from .provisioning import (
 )
 
 if TYPE_CHECKING:
-    import asyncio
     from collections.abc import Awaitable, Callable
 
     from kasa.device import WifiNetwork
@@ -46,6 +51,8 @@ _OPEN_KEY_TYPE = "none"
 _DEFAULT_KEY_TYPE = "wpa2_psk"
 #: How long the device gets to join the network.
 _JOIN_TIMEOUT = 60.0
+#: How long a known device gets to finish booting before it is offered for setup.
+_BOOT_RECHECK_DELAY = 20.0
 
 
 class WifiJoinFailedError(KasaException):
@@ -107,9 +114,19 @@ class TplinkToolkitConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Handle a device found by the Bluetooth integration."""
         reason = _skip_reason(discovery_info)
-        if reason is None and is_online_in_tplink(self.hass, discovery_info.address):
-            # A set-up device advertises "needs setup" while it boots.
-            reason = "already_on_wifi"
+        known = tplink_entry_for_ble(self.hass, discovery_info.address)
+        if reason is None and known is not None:
+            # A set-up device advertises "needs setup" for a few seconds while
+            # it boots. If TP-Link reaches it, it is set up; if not, it may be
+            # back from a power cut, so look at its advertisement again later.
+            if is_online_in_tplink(known):
+                reason = "already_on_wifi"
+            else:
+                await asyncio.sleep(_BOOT_RECHECK_DELAY)
+                latest = async_last_service_info(
+                    self.hass, discovery_info.address, connectable=True
+                )
+                reason = _skip_reason(latest or discovery_info)
         _LOGGER.debug(
             "Discovered %s (%s), %s",
             discovery_info.name,
@@ -389,7 +406,8 @@ class TplinkToolkitConfigFlow(ConfigFlow, domain=DOMAIN):
         self._wifi_mac = wifi_mac if isinstance(wifi_mac, str) else ""
         host = info.get("ip")
         if not isinstance(host, str) or not host or host == _NO_ADDRESS:
-            msg = f"The device reported no address: {info}"
+            # Only the address: the rest of the reply holds IDs and the SSID.
+            msg = f"The device reported no address: {host!r}"
             raise KasaException(msg)
         self._host = host
 
