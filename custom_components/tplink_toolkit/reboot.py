@@ -10,7 +10,7 @@ from homeassistant.exceptions import HomeAssistantError
 from kasa.exceptions import KasaException, _ConnectionError
 from kasa.exceptions import TimeoutError as KasaTimeoutError
 
-from .ble_link import auth_hash_for, find_ble_address
+from .ble_link import find_ble_address, login_secret
 from .const import DOMAIN
 from .provisioning import setup_session
 
@@ -96,5 +96,6 @@ async def async_factory_reset(device: SmartDevice) -> None:
 
 
 async def _reboot_at(hass: HomeAssistant, target: TplinkTarget, address: str, delay: int) -> None:
-    async with setup_session(hass, address, auth_hash=auth_hash_for(target.entry)) as session:
+    secret = login_secret(hass, target.entry, address)
+    async with setup_session(hass, address, auth_hash=secret) as session:
         await session.reboot(delay)

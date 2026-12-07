@@ -128,6 +128,21 @@ async def test_falls_back_to_bluetooth_and_remembers(
 
 
 @pytest.mark.usefixtures("toolkit")
+async def test_unbound_device_uses_the_setup_login(
+    hass: HomeAssistant, ble: dict[str, Any]
+) -> None:
+    """Regression: a device set up without the Tapo app got the account login and hung."""
+    bulb = Bulb(hass, credentials_hash=base64.b64encode(SECRET).decode())
+    bulb.device.reboot.side_effect = _ConnectionError("no route to host")
+    unbound = bytes.fromhex("010102000123456789abcdef010180")
+    inject_service_info(hass, make_service_info("L430C_20D3", BLE_ADDRESS, {SERVICE_UUID: unbound}))
+    await hass.async_block_till_done()
+
+    assert await _reboot(hass, {"device_id": bulb.registry_id}) == {"route": "bluetooth"}
+    assert ble["auth_hash"] is None
+
+
+@pytest.mark.usefixtures("toolkit")
 async def test_no_bluetooth_address(hass: HomeAssistant, ble: dict[str, Any]) -> None:
     """With Wi-Fi down and no advertisement seen, the Wi-Fi error is reported."""
     bulb = Bulb(hass, credentials_hash=None)

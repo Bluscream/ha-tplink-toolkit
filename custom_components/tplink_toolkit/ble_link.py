@@ -15,11 +15,14 @@ import binascii
 import logging
 from typing import TYPE_CHECKING
 
-from homeassistant.components.bluetooth import async_discovered_service_info
+from homeassistant.components.bluetooth import (
+    async_discovered_service_info,
+    async_last_service_info,
+)
 from homeassistant.helpers import device_registry as dr
 
 from .const import TPLINK_DOMAIN
-from .kasa_ble import SERVICE_UUID
+from .kasa_ble import SERVICE_UUID, BleAdvertisement
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -61,6 +64,22 @@ def auth_hash_for(entry: ConfigEntry) -> bytes | None:
     except binascii.Error, ValueError:
         return None
     return secret if len(secret) == _AUTH_HASH_LEN else None
+
+
+def login_secret(hass: HomeAssistant, entry: ConfigEntry, address: str) -> bytes | None:
+    """Return the secret to log in to the device at *address* with.
+
+    A device set up without the Tapo app is not bound to an account and only
+    accepts the setup login, even when its TP-Link entry stores account
+    credentials; it does not reject the account login but stops answering.
+    The advertisement tells which one applies.
+    """
+    info = async_last_service_info(hass, address, connectable=True)
+    if info is not None and SERVICE_UUID in info.service_data:
+        advertisement = BleAdvertisement.from_service_data(info.service_data[SERVICE_UUID])
+        if not advertisement.is_bound:
+            return None
+    return auth_hash_for(entry)
 
 
 def find_ble_address(
