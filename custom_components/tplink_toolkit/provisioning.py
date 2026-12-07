@@ -92,11 +92,19 @@ async def setup_session(
     async with slot.lock:
         if slot.ended is not None:
             await asyncio.sleep(max(0.0, slot.ended + _SESSION_GAP - hass.loop.time()))
+        started = hass.loop.time()
+        _LOGGER.debug(
+            "Bluetooth session with %s, %s login",
+            address,
+            "account" if auth_hash else "setup",
+        )
         try:
             async with _session(hass, address, auth_hash) as session:
+                _LOGGER.debug("Logged in to %s after %.1f s", address, hass.loop.time() - started)
                 yield session
         finally:
             slot.ended = hass.loop.time()
+            _LOGGER.debug("Bluetooth session with %s ended", address)
 
 
 @asynccontextmanager

@@ -23,7 +23,7 @@ from homeassistant.helpers.selector import (
 )
 from kasa.exceptions import KasaException
 
-from .ble_link import remember_ble_address, tplink_device_by_mac
+from .ble_link import is_online_in_tplink, remember_ble_address, tplink_device_by_mac
 from .const import CONF_ADDRESS, CONF_SSID, DOMAIN, SERVICES_UNIQUE_ID
 from .kasa_ble import SERVICE_UUID, BleAdvertisement, WifiJoinTimeoutError
 from .provisioning import (
@@ -106,7 +106,17 @@ class TplinkToolkitConfigFlow(ConfigFlow, domain=DOMAIN):
         self, discovery_info: BluetoothServiceInfoBleak
     ) -> ConfigFlowResult:
         """Handle a device found by the Bluetooth integration."""
-        if reason := _skip_reason(discovery_info):
+        reason = _skip_reason(discovery_info)
+        if reason is None and is_online_in_tplink(self.hass, discovery_info.address):
+            # A set-up device advertises "needs setup" while it boots.
+            reason = "already_on_wifi"
+        _LOGGER.debug(
+            "Discovered %s (%s), %s",
+            discovery_info.name,
+            discovery_info.address,
+            f"skipped: {reason}" if reason else "needs setup",
+        )
+        if reason:
             return self._abort_skipped(discovery_info.address, reason)
         await self.async_set_unique_id(discovery_info.address)
         self._abort_if_unique_id_configured()

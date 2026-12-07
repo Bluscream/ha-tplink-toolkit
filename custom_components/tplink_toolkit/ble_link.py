@@ -19,6 +19,7 @@ from homeassistant.components.bluetooth import (
     async_discovered_service_info,
     async_last_service_info,
 )
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr
 
 from .const import TPLINK_DOMAIN
@@ -113,6 +114,24 @@ def remember_ble_address(hass: HomeAssistant, wifi_mac: str, ble_address: str) -
     """Store the Bluetooth address on the registry entry with this Wi-Fi MAC."""
     if (entry := tplink_device_by_mac(hass, wifi_mac)) is not None:
         _add_bluetooth_connection(dr.async_get(hass), entry, ble_address.upper())
+
+
+def is_online_in_tplink(hass: HomeAssistant, ble_address: str) -> bool:
+    """Return whether TP-Link knows this Bluetooth address and reaches the device.
+
+    Such a device advertises "needs setup" for a few seconds while it boots;
+    a device that was really reset is no longer reachable over Wi-Fi.
+    """
+    registry = dr.async_get(hass)
+    connection = (dr.CONNECTION_BLUETOOTH, ble_address.upper())
+    for entry in hass.config_entries.async_entries(TPLINK_DOMAIN):
+        if registry.async_get_device_by_connection(connection, entry.entry_id) is None:
+            continue
+        if entry.state is not ConfigEntryState.LOADED:
+            return False
+        coordinator = getattr(entry.runtime_data, "parent_coordinator", None)
+        return bool(getattr(coordinator, "last_update_success", False))
+    return False
 
 
 def tplink_device_by_mac(hass: HomeAssistant, wifi_mac: str) -> dr.DeviceEntry | None:

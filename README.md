@@ -75,6 +75,17 @@ sockets of a strip or the sensors of a hub):
 | **Factory reset** button | Erases the device. Disabled by default; enable it on the device page when you need it. |
 | **Power-on state** select (lights) | *Last state*, or *Current state*: always start with the brightness and color the light has right now. |
 
+### Debug logging
+
+The toolkit logs discoveries and Bluetooth sessions at debug level. Turn it on while
+investigating, without a restart, and off again afterwards:
+
+```yaml
+action: logger.set_level
+data:
+  custom_components.tplink_toolkit: debug
+```
+
 ### Bluetooth sessions
 
 Sessions with one device run one at a time, at least 5 seconds apart: an L430C rejects a login

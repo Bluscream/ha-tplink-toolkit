@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
@@ -11,6 +12,7 @@ from homeassistant.config_entries import (
     SOURCE_BLUETOOTH,
     SOURCE_IGNORE,
     SOURCE_USER,
+    ConfigEntryState,
     ConfigFlowResult,
 )
 from homeassistant.data_entry_flow import FlowResultType
@@ -304,6 +306,30 @@ async def test_bluetooth_ignored_devices(hass: HomeAssistant, data: bytes, reaso
     result = await _start_bluetooth(hass, data)
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == reason
+
+
+@pytest.mark.parametrize(("online", "result_type"), [(True, "abort"), (False, "form")])
+async def test_booting_device_known_to_tplink(
+    hass: HomeAssistant,
+    online: bool,  # noqa: FBT001 - parametrized
+    result_type: str,
+) -> None:
+    """Regression: a set-up bulb restarting showed a discovery card.
+
+    While it boots, it advertises "needs setup". A bulb TP-Link knows and
+    reaches is skipped; one TP-Link lost, e.g. after a factory reset, is offered.
+    """
+    entry = MockConfigEntry(domain="tplink", state=ConfigEntryState.LOADED)
+    entry.add_to_hass(hass)
+    entry.runtime_data = SimpleNamespace(
+        parent_coordinator=SimpleNamespace(last_update_success=online)
+    )
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        connections={(dr.CONNECTION_BLUETOOTH, ADDRESS)},
+    )
+    result = await _start_bluetooth(hass)
+    assert result["type"] == result_type
 
 
 async def test_skipped_device_is_rediscovered_after_reset(hass: HomeAssistant) -> None:
