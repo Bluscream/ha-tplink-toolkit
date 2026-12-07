@@ -38,8 +38,11 @@ from Home Assistant instead, then adds the device to the built-in
 3. The device joins the network. The integration then starts the TP-Link setup with the
    device's new address.
 
-The device is never bound to a TP-Link cloud account. The integration does not create entries
-of its own and has nothing to configure after setup.
+The device is never bound to a TP-Link cloud account. Setting up a device leaves no entry of the
+toolkit behind; the device lives in the TP-Link integration from then on.
+
+To also control the device over Bluetooth, as a fallback when its Wi-Fi fails, add it to
+[TP-Link Bluetooth](https://github.com/Bluscream/ha-tplink-ble) as well.
 
 > [!WARNING]
 > The Bluetooth login uses a password built into the Tapo app, so it does not prove the identity
@@ -63,6 +66,16 @@ services. They target a device of the TP-Link integration (`device_id`); those m
 | `tplink_toolkit.set_power_on_state` 🔵 | Restore the last state when power returns, or always start with a custom brightness and color. |
 | `tplink_toolkit.factory_reset` 🔵 | Erases the device. Type `RESET` in `confirm`. |
 | `tplink_toolkit.change_wifi` 🔵 | Moves the device to another network; needs `confirm: true`. |
+
+Services that change a device are limited to administrators.
+
+```yaml
+action: tplink_toolkit.get_info
+data:
+  device_id: 0123456789abcdef0123456789abcdef
+  methods: [get_device_usage, get_latest_fw]
+response_variable: info
+```
 
 ### Entities
 
@@ -89,15 +102,8 @@ data:
 ### Bluetooth sessions
 
 Sessions with one device run one at a time, at least 5 seconds apart: an L430C rejects a login
-that starts right after the previous session ended.
-
-```yaml
-action: tplink_toolkit.get_info
-data:
-  device_id: 0123456789abcdef0123456789abcdef
-  methods: [get_device_usage, get_latest_fw]
-response_variable: info
-```
+that starts right after the previous session ended. A device serves one Bluetooth connection at a
+time, so a session cannot start while TP-Link Bluetooth or the Tapo app is connected to it.
 
 ## Supported devices
 
@@ -112,9 +118,9 @@ Add this repository as a custom repository in the Marketplace (category: integra
 
 ## Development
 
-The Bluetooth protocol lives in python-kasa as `kasa.ble`, currently on the
-[`feat/ble-onboarding`](https://github.com/Bluscream/python-kasa/tree/feat/ble-onboarding)
-branch. Until a release includes it, `custom_components/tplink_toolkit/kasa_ble` carries a copy;
+The Bluetooth protocol lives in python-kasa as `kasa.ble`
+([python-kasa#1902](https://github.com/python-kasa/python-kasa/pull/1902)). Until a release
+includes it, `custom_components/tplink_toolkit/kasa_ble` carries a copy;
 each file names the commit it came from. Refresh it with:
 
 ```bash
